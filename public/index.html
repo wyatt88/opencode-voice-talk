@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>voice-talk · opencode</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="bg-zinc-950 text-zinc-100 antialiased min-h-screen flex flex-col">
+    <header
+      class="flex items-center justify-between px-6 py-3 border-b border-zinc-800/80 backdrop-blur"
+    >
+      <div class="flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-emerald-400" id="conn-dot"></div>
+        <span class="text-sm font-medium tracking-wide" id="status-text">连接中…</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span
+          class="text-xs text-zinc-400 font-medium px-2 py-1 rounded bg-zinc-800/60"
+          id="model-chip"
+          title="当前模型"
+        >loading…</span>
+        <button
+          id="settings-btn"
+          class="text-zinc-400 hover:text-zinc-100 transition-colors p-1"
+          aria-label="设置"
+          title="设置"
+        >
+          <!-- gear icon -->
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+            ></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+        <span class="text-xs text-zinc-600 font-mono hidden sm:inline" id="session-id">—</span>
+      </div>
+    </header>
+
+    <!-- Settings drawer -->
+    <div
+      id="settings-overlay"
+      class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+    ></div>
+    <aside
+      id="settings-panel"
+      class="hidden fixed top-0 right-0 z-50 h-full w-full sm:w-[420px] bg-zinc-900 border-l border-zinc-800 shadow-2xl flex flex-col"
+    >
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <h2 class="text-base font-semibold">设置</h2>
+        <button
+          id="settings-close"
+          class="text-zinc-400 hover:text-zinc-100 text-2xl leading-none"
+          aria-label="关闭"
+        >
+          ×
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto px-5 py-4 space-y-6 text-sm">
+        <section>
+          <label class="block mb-2 font-medium text-zinc-200">模型</label>
+          <select
+            id="model-select"
+            class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          >
+            <option value="">— 加载中 —</option>
+          </select>
+          <p class="mt-2 text-xs text-zinc-500">
+            选择新模型后,立即对下一句生效。当前会话的历史保持不变。
+          </p>
+        </section>
+
+        <section>
+          <label class="block mb-2 font-medium text-zinc-200">语言</label>
+          <select
+            id="lang-select"
+            class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          >
+            <option value="zh-CN">中文 (zh-CN)</option>
+            <option value="en-US">English (en-US)</option>
+            <option value="ja-JP">日本語 (ja-JP)</option>
+          </select>
+          <p class="mt-2 text-xs text-zinc-500">
+            朗读会用这个语言挑 voice。语音识别由 whisper.cpp 自动判断。
+          </p>
+        </section>
+
+        <section>
+          <label class="block mb-2 font-medium text-zinc-200">朗读引擎</label>
+          <select
+            id="tts-engine-select"
+            class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          >
+            <option value="system">系统 say(高质量,推荐)</option>
+            <option value="browser">浏览器 speechSynthesis</option>
+          </select>
+          <p class="mt-2 text-xs text-zinc-500">
+            "系统 say" 走后端调 macOS 自带语音合成,音质比浏览器好。
+          </p>
+        </section>
+
+        <section>
+          <label class="block mb-2 font-medium text-zinc-200">朗读 Voice</label>
+          <select
+            id="voice-select"
+            class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          >
+            <option value="">— 加载中 —</option>
+          </select>
+          <p class="mt-2 text-xs text-zinc-500">
+            macOS 14+ 的新 voice(Eddy / Flo / Sandy 等)质量明显比 Tingting 好。
+          </p>
+        </section>
+
+        <section>
+          <label class="block mb-2 font-medium text-zinc-200">朗读速度</label>
+          <input
+            id="rate-input"
+            type="range"
+            min="0.6"
+            max="1.6"
+            step="0.05"
+            value="1.05"
+            class="w-full"
+          />
+          <div class="flex justify-between text-xs text-zinc-500">
+            <span>慢</span><span id="rate-value">1.05×</span><span>快</span>
+          </div>
+        </section>
+
+        <section>
+          <label class="flex items-center gap-2 text-zinc-200">
+            <input
+              id="tts-toggle"
+              type="checkbox"
+              checked
+              class="rounded border-zinc-600 bg-zinc-800"
+            />
+            <span class="font-medium">朗读回复(TTS)</span>
+          </label>
+          <p class="mt-1 ml-6 text-xs text-zinc-500">
+            关掉就只看文字,不出声。
+          </p>
+        </section>
+
+        <section class="pt-2 border-t border-zinc-800 space-y-3">
+          <button
+            id="new-session-btn"
+            class="w-full bg-rose-600/20 hover:bg-rose-600/30 border border-rose-600/40 text-rose-200 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+          >
+            🗑️ 新建会话(清空对话)
+          </button>
+          <p class="text-xs text-zinc-500">
+            会断开当前对话上下文,LLM 不再记得之前聊过什么。模型/语言等设置保留。
+          </p>
+          <div class="text-xs text-zinc-500 font-mono break-all pt-2">
+            session: <span id="settings-session">—</span>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Conversation column -->
+    <main class="flex-1 overflow-y-auto px-4 sm:px-8 py-6" id="messages">
+      <div
+        class="max-w-2xl mx-auto text-center text-zinc-500 text-sm py-12"
+        id="empty-hint"
+      >
+        点下方按钮开始说话。<br />说一句话停顿一下,系统会自动断句、发送、朗读回复。
+      </div>
+    </main>
+
+    <!-- Voice orb / control -->
+    <footer class="border-t border-zinc-800/80 px-6 py-6">
+      <div class="max-w-2xl mx-auto flex flex-col items-center gap-4">
+        <button
+          id="orb"
+          class="orb relative w-32 h-32 rounded-full focus:outline-none transition-transform"
+          aria-label="开始/停止"
+        >
+          <span class="orb-ring"></span>
+          <span class="orb-core"></span>
+          <span class="orb-icon" id="orb-icon">🎙️</span>
+        </button>
+        <div class="text-xs text-zinc-500 text-center" id="orb-hint">
+          点一下 → 开始持续聆听
+        </div>
+        <div
+          class="text-sm text-zinc-300 italic min-h-[1.25rem] text-center max-w-xl"
+          id="interim"
+        ></div>
+      </div>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

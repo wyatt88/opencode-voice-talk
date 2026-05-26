@@ -1,0 +1,87 @@
+{
+  "name": "voice-talk",
+  "version": "0.1.0",
+  "description": "Voice frontend for opencode — web UI, CLI, and packaged macOS app.",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "license": "MIT",
+  "author": "DoubleWen <xwenwen@amazon.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wyatt88/opencode-voice-talk.git"
+  },
+  "bin": {
+    "voice-talk": "./bin/voice-talk.mjs"
+  },
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "web": "tsx src/web.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "app": "electron .",
+    "app:build": "npm run build && electron-builder --mac --dir",
+    "app:dist": "npm run build && electron-builder --mac"
+  },
+  "dependencies": {
+    "@opencode-ai/sdk": "^1.15.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "electron": "^42.2.0",
+    "electron-builder": "^26.8.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "build": {
+    "appId": "ai.opencode.voicetalk",
+    "productName": "Voice Talk",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "public/**/*",
+      "package.json",
+      "node_modules/@opencode-ai/**/*",
+      "node_modules/cross-spawn/**/*",
+      "node_modules/path-key/**/*",
+      "node_modules/shebang-command/**/*",
+      "node_modules/shebang-regex/**/*",
+      "node_modules/which/**/*",
+      "node_modules/isexe/**/*"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "dist/**/*",
+      "public/**/*",
+      "node_modules/**/*"
+    ],
+    "extraResources": [],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64", "x64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["arm64", "x64"]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "electron/icon.png",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "identity": null,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Voice Talk needs microphone access so you can talk to opencode.",
+        "NSSpeechRecognitionUsageDescription": "Voice Talk uses speech recognition to transcribe what you say."
+      }
+    }
+  }
+}

@@ -1,0 +1,136 @@
+/* Tailwind via CDN handles 95% of styling. This file only owns the things
+   Tailwind doesn't do well in vanilla mode: keyframe animations and the
+   layered orb visual. */
+
+:root {
+  --orb-color: 56 189 248; /* tailwind sky-400 */
+  --orb-glow: 56 189 248;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+/* The orb is three stacked layers:
+     .orb-ring  the outer pulsing ring (driven by .speaking / .listening)
+     .orb-core  the solid core, scales subtly with `--vol` (audio level)
+     .orb-icon  the emoji on top */
+.orb {
+  cursor: pointer;
+  background: transparent;
+  isolation: isolate;
+}
+
+.orb-ring,
+.orb-core {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
+.orb-ring {
+  border: 2px solid rgb(var(--orb-color) / 0.6);
+  box-shadow: 0 0 40px rgb(var(--orb-glow) / 0.35);
+  transition: border-color 200ms, box-shadow 200ms;
+}
+
+.orb-core {
+  background: radial-gradient(
+    circle at 50% 40%,
+    rgb(var(--orb-color) / 0.35),
+    rgb(var(--orb-color) / 0.08) 60%,
+    transparent 70%
+  );
+  transform: scale(calc(0.92 + var(--vol, 0) * 0.18));
+  transition: transform 80ms linear, background 200ms;
+}
+
+.orb-icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2.5rem;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+}
+
+.orb.idle {
+  --orb-color: 113 113 122; /* zinc-500 */
+  --orb-glow: 0 0 0;
+}
+.orb.listening {
+  --orb-color: 56 189 248; /* sky-400 */
+  --orb-glow: 56 189 248;
+  animation: orb-breathe 2.4s ease-in-out infinite;
+}
+.orb.thinking {
+  --orb-color: 250 204 21; /* yellow-400 */
+  --orb-glow: 250 204 21;
+  animation: orb-spin 1.6s linear infinite;
+}
+.orb.speaking {
+  --orb-color: 16 185 129; /* emerald-500 */
+  --orb-glow: 16 185 129;
+  animation: orb-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes orb-breathe {
+  0%, 100% {
+    box-shadow: 0 0 20px rgb(var(--orb-glow) / 0.25);
+  }
+  50% {
+    box-shadow: 0 0 60px rgb(var(--orb-glow) / 0.55);
+  }
+}
+@keyframes orb-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+@keyframes orb-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Message bubbles */
+.bubble {
+  max-width: 42rem;
+  margin: 0.5rem auto;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.bubble-user {
+  background: rgb(56 189 248 / 0.12);
+  border: 1px solid rgb(56 189 248 / 0.25);
+  color: rgb(186 230 253);
+}
+.bubble-assistant {
+  background: rgb(39 39 42 / 0.6);
+  border: 1px solid rgb(63 63 70 / 0.6);
+}
+
+/* Caret while assistant is streaming */
+.bubble-assistant.streaming::after {
+  content: "▍";
+  display: inline-block;
+  animation: caret 1s step-end infinite;
+  margin-left: 2px;
+  color: rgb(161 161 170);
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
