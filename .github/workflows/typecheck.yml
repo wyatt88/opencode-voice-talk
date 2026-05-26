@@ -1,0 +1,45 @@
+# Run on every push and PR. Cheap (Linux runner, no native deps), so it
+# can fire on every commit without burning macOS CI minutes. We still want
+# to know quickly if `tsc` is unhappy or if the JS build fails.
+
+name: typecheck
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+concurrency:
+  # If you push a new commit while CI for the previous commit is still
+  # running, cancel the old one — only the latest commit's result is
+  # interesting.
+  group: typecheck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        # `npm ci` would normally be the right thing in CI, but we ship
+        # electron / electron-builder in devDependencies and they pull a
+        # lot of platform-specific binaries. We don't actually run them
+        # here, so we ask npm to skip post-install scripts to keep the
+        # job fast and avoid macOS-only postinstall failures on Linux.
+        run: npm ci --ignore-scripts
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Build TypeScript -> dist
+        # Same TypeScript build the packaged .app uses. Catches anything
+        # `--noEmit` lets through (rare, but possible with project refs).
+        run: npm run build

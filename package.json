@@ -21,7 +21,8 @@
     "typecheck": "tsc --noEmit",
     "app": "electron .",
     "app:build": "npm run build && electron-builder --mac --dir",
-    "app:dist": "npm run build && electron-builder --mac"
+    "app:dist": "npm run build && electron-builder --mac",
+    "app:install": "npm run app:build && rm -rf '/Applications/Voice Talk.app' && cp -R 'release/mac-arm64/Voice Talk.app' /Applications/ && xattr -dr com.apple.quarantine '/Applications/Voice Talk.app' && open '/Applications/Voice Talk.app'"
   },
   "dependencies": {
     "@opencode-ai/sdk": "^1.15.0"

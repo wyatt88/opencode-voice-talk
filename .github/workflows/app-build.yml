@@ -1,0 +1,68 @@
+# Runs on PRs touching anything that affects the packaged macOS app:
+# main process, source TS, public assets, electron-builder config, or
+# the workflow itself. We don't run this on every push to main because
+# it eats macOS minutes (10× multiplier on the free plan).
+#
+# We use `--dir` (not the full --dist) so the job is roughly half as
+# long: it produces release/mac/Voice Talk.app but skips DMG creation
+# and code-signing setup. The .app is uploaded as an artifact so the
+# reviewer can download it and try the build before merging.
+
+name: app-build
+
+on:
+  pull_request:
+    branches: ["**"]
+    paths:
+      - "electron/**"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig*.json"
+      - ".github/workflows/app-build.yml"
+  # Manual run for ad-hoc testing.
+  workflow_dispatch: {}
+
+concurrency:
+  group: app-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Build .app (no DMG, unsigned)
+        env:
+          # Don't try to discover a signing identity in CI — there is none,
+          # and the auto-discovery fails noisily. We deliberately ship
+          # unsigned builds (the user does right-click → Open the first
+          # time).
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run app:build
+
+      - name: Upload .app as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-talk-mac-app
+          # electron-builder writes both arm64 and x64 outputs in
+          # mac-arm64/ and mac/ subdirectories. We grab whichever is
+          # present.
+          path: |
+            release/mac-arm64/Voice Talk.app
+            release/mac/Voice Talk.app
+          if-no-files-found: error
+          retention-days: 7

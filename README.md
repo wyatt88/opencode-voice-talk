@@ -1,5 +1,9 @@
 # voice-talk
 
+[![typecheck](https://github.com/wyatt88/opencode-voice-talk/actions/workflows/typecheck.yml/badge.svg)](https://github.com/wyatt88/opencode-voice-talk/actions/workflows/typecheck.yml)
+[![release](https://github.com/wyatt88/opencode-voice-talk/actions/workflows/release.yml/badge.svg)](https://github.com/wyatt88/opencode-voice-talk/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Voice frontends for [opencode](https://opencode.ai). Three flavours:
 
 - **macOS App** (`Voice Talk.app`) — double-click, microphone orb shows up.
@@ -19,6 +23,21 @@ installed Premium voice (much better quality), selectable from the settings
 panel.
 
 Inspired by [dcartertwo/opencode-talk](https://github.com/dcartertwo/opencode-talk).
+
+## Download
+
+The fastest way to try it: grab a pre-built `.dmg` from the
+**[Releases page](https://github.com/wyatt88/opencode-voice-talk/releases/latest)**.
+
+- `Voice Talk-X.Y.Z-arm64.dmg` — Apple Silicon Macs (M1/M2/M3/M4)
+- `Voice Talk-X.Y.Z.dmg` — Intel Macs
+
+Builds are unsigned to keep them free, so the first launch needs
+**right-click → Open → Open** to convince Gatekeeper. After that it just
+runs.
+
+If you'd rather build it yourself, see the [Install](#install) section
+below.
 
 ## What it does
 
@@ -76,26 +95,27 @@ There's no compile step — the entry point runs through `tsx`.
 
 ### macOS App (recommended)
 
-Build the `.app` once:
+Easiest path is to grab a `.dmg` from the
+[Releases](https://github.com/wyatt88/opencode-voice-talk/releases/latest)
+page and drag the app into `/Applications`. If you'd rather build from
+source:
 
 ```sh
 npm install
-npm run app:build
+npm run app:install   # builds + installs to /Applications + launches
 ```
 
-Output: `release/mac-arm64/Voice Talk.app`. Drag it to `/Applications` (or run
-it in place). Double-click — it spawns its own `opencode serve` and opens the
-window.
+Or pick the build step apart:
 
-`npm run app:dist` instead produces a `.dmg` + `.zip` you can hand to a friend
-(unsigned; the recipient needs to right-click → Open the first time to bypass
-Gatekeeper).
+| Command | What it does |
+| --- | --- |
+| `npm run app` | Run the unbuilt app via `electron .` (dev iteration). |
+| `npm run app:build` | Build `release/mac-arm64/Voice Talk.app` (no DMG). |
+| `npm run app:dist` | Build full `.dmg` + `.zip` for arm64 + x64 (this is what CI runs on tag). |
+| `npm run app:install` | `app:build` + copy to `/Applications` + clear quarantine + launch. |
 
-For dev, skip the build and run electron in-place:
-
-```sh
-npm run app
-```
+Built apps are unsigned, so the very first launch needs **right-click →
+Open → Open** to dismiss Gatekeeper.
 
 ### Web
 
@@ -259,6 +279,28 @@ While the CLI is running:
 - **No barge-in.** You can hit Ctrl-C to interrupt, but you can't talk over the assistant to cut it off.
 - **System Dictation can't be auto-triggered.** `macos-dictation` is only useful if you already use the OS shortcut to start Dictation.
 - **Whisper-cli error messages are passed through verbatim** — first-time setup mistakes (missing model, wrong path, etc.) will show whisper.cpp's own error.
+
+## Releasing
+
+This is what I run when cutting a new version (other contributors don't
+need to know any of this; just put up a PR).
+
+```sh
+# 1. Bump the version in package.json (manual edit, or `npm version 0.2.0`).
+# 2. Tag and push.
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The [release workflow](.github/workflows/release.yml) builds `.dmg` + `.zip`
+for arm64 and x64 on macOS CI, then attaches them to a GitHub Release with
+auto-generated changelog notes. ~6 minutes end-to-end. After it finishes,
+the [Releases page](https://github.com/wyatt88/opencode-voice-talk/releases)
+has the downloadable artifacts.
+
+If a release flakes (e.g. macOS runner queue full), re-run it via the
+GitHub Actions UI — the workflow accepts `workflow_dispatch` with an
+optional `tag` input.
 
 ## Files
 

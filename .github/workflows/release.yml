@@ -1,0 +1,123 @@
+# Runs when a tag matching v*.*.* is pushed (e.g. v0.1.0). Builds a
+# Universal-style pair of unsigned .dmg + .zip for both arm64 and x64,
+# attaches them to a GitHub Release, and writes useful default release
+# notes that the maintainer can edit afterwards.
+#
+# Manual flow:
+#   1. Bump "version" in package.json.
+#   2. git tag v0.1.0 && git push origin v0.1.0
+#   3. Wait ~6 minutes; the Release shows up under
+#      https://github.com/<owner>/<repo>/releases.
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  # Useful for re-running release for an existing tag if something flaked.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing git tag to (re)release. Default: latest tag on main."
+        required: false
+        type: string
+
+permissions:
+  # softprops/action-gh-release needs write access to the Releases API.
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # If we were dispatched manually with a specific tag, check that
+          # tag out instead of the default ref. Otherwise github.ref is the
+          # tag for the auto-trigger path.
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Build .dmg + .zip for arm64 and x64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # electron-builder defaults to drawing release notes from
+          # GitHub's own API; we don't want it to publish on its own,
+          # we publish via a separate step. Setting EP_DRAFT to true also
+          # works but `--publish never` in the script is more explicit.
+          GH_TOKEN: ""
+        run: npm run app:dist -- --publish never
+
+      - name: List release artifacts
+        run: ls -lh release/
+
+      - name: Compute release tag and notes
+        id: meta
+        # softprops/action-gh-release figures out the tag from github.ref
+        # by default, but we also want to expose a clean version string
+        # for templating into the release body.
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=$TAG"     >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: voice-talk ${{ steps.meta.outputs.tag }}
+          # If a Release with this tag already exists, replace its assets
+          # rather than failing — supports the "re-run via workflow_dispatch"
+          # flow above.
+          files: |
+            release/Voice Talk-${{ steps.meta.outputs.version }}.dmg
+            release/Voice Talk-${{ steps.meta.outputs.version }}-arm64.dmg
+            release/Voice Talk-${{ steps.meta.outputs.version }}-mac.zip
+            release/Voice Talk-${{ steps.meta.outputs.version }}-arm64-mac.zip
+          fail_on_unmatched_files: false
+          generate_release_notes: true
+          body: |
+            macOS App build for voice-talk ${{ steps.meta.outputs.tag }}.
+
+            ## Downloads
+
+            - **Apple Silicon (M-series Macs):** `Voice Talk-${{ steps.meta.outputs.version }}-arm64.dmg`
+            - **Intel Macs:** `Voice Talk-${{ steps.meta.outputs.version }}.dmg`
+
+            ## Installation
+
+            1. Download the .dmg for your CPU.
+            2. Open it, drag `Voice Talk.app` into `/Applications`.
+            3. **First launch:** right-click the app → *Open* → *Open*. macOS
+               flags it as "from an unidentified developer" because this
+               build is unsigned; the right-click *Open* path lets you
+               accept once and never see the warning again.
+            4. Voice Talk needs the `opencode` CLI on PATH. Install with
+               `brew install opencode` if you haven't already. For STT,
+               `brew install whisper-cpp` and download a ggml model (see
+               README).
+
+            See the full setup guide in the
+            [README](https://github.com/${{ github.repository }}#readme).
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
