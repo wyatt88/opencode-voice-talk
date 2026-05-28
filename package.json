@@ -1,6 +1,6 @@
 {
   "name": "voice-talk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Voice frontend for opencode — web UI, CLI, and packaged macOS app.",
   "private": true,
   "type": "module",
@@ -17,9 +17,11 @@
   "scripts": {
     "start": "tsx src/index.ts",
     "web": "tsx src/web.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "build:ts": "tsc -p tsconfig.build.json",
+    "build:css": "tailwindcss -c tailwind.config.cjs -i public/tailwind.src.css -o public/tailwind.css --minify",
+    "build": "npm run build:css && npm run build:ts",
     "typecheck": "tsc --noEmit",
-    "app": "electron .",
+    "app": "npm run build:css && electron .",
     "app:build": "npm run build && electron-builder --mac --dir",
     "app:dist": "npm run build && electron-builder --mac",
     "app:install": "npm run app:build && rm -rf '/Applications/Voice Talk.app' && cp -R 'release/mac-arm64/Voice Talk.app' /Applications/ && xattr -dr com.apple.quarantine '/Applications/Voice Talk.app' && open '/Applications/Voice Talk.app'"
@@ -31,6 +33,7 @@
     "@types/node": "^22.0.0",
     "electron": "^42.2.0",
     "electron-builder": "^26.8.1",
+    "tailwindcss": "^3.4.19",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   },
@@ -67,11 +70,17 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["arm64", "x64"]
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         },
         {
           "target": "zip",
-          "arch": ["arm64", "x64"]
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         }
       ],
       "category": "public.app-category.developer-tools",
